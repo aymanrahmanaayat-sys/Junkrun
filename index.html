@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JunKrUn2Go | Mod Market</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+        }
+        .container {
+            max-width: 600px;
+            width: 100%;
+            background: white;
+            border-radius: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            padding: 2rem;
+        }
+        h2 { text-align: center; margin-bottom: 1.5rem; color: #111; }
+        .credits {
+            text-align: center;
+            background: #f0f0f0;
+            padding: 1rem;
+            border-radius: 20px;
+            margin-bottom: 2rem;
+            font-weight: bold;
+            font-size: 1.5rem;
+        }
+        .product {
+            background: #f9f9f9;
+            border-radius: 20px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            border: 1px solid #eee;
+        }
+        .price { font-weight: bold; color: #2c7a4d; }
+        button {
+            background: black;
+            color: white;
+            border: none;
+            padding: 0.6rem 1.2rem;
+            border-radius: 30px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        button:hover { transform: scale(1.05); background: #333; }
+        .google-btn {
+            background: #4285F4;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            margin-bottom: 1rem;
+        }
+        .logout {
+            text-align: right;
+            margin-bottom: 1rem;
+        }
+        .logout button { background: #dc3545; }
+        footer {
+            text-align: center;
+            margin-top: 2rem;
+            font-size: 0.7rem;
+            color: #aaa;
+        }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+<div class="container" id="app">
+    <div class="logout" id="logoutDiv" style="display: none;">
+        <button id="logoutBtn">🚪 Logout</button>
+    </div>
+    <h2>🛒 MOD MARKET 🛒</h2>
+    <div class="credits" id="creditsDisplay">💰 CREDITS: 0</div>
+
+    <div id="signInSection">
+        <button id="googleSignInBtn" class="google-btn">🔵 Sign in with Google</button>
+    </div>
+
+    <div id="storeSection" class="hidden">
+        <div class="product">
+            <div><h3>🎮 MAJOR UPDATE BAKALAIR</h3><div class="price">200 CREDITS</div></div>
+            <button class="buy" data-url="https://www.mediafire.com/file/fqqfjmadym4v29u/DR2G+BakaLair+major+update1.4.signed.apk/file" data-price="200">BUY</button>
+        </div>
+        <div class="product">
+            <div><h3>⚡ PROTO 8</h3><div class="price">80 CREDITS</div></div>
+            <button class="buy" data-url="https://www.mediafire.com/file/rtl9yw17sdq4e72/DR2G+BakaLair+proto+8!!.signed.apk/file" data-price="80">BUY</button>
+        </div>
+    </div>
+    <footer>⚠️ +2 CREDITS EVERY MINUTE WHILE SITE IS OPEN</footer>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyCs3IkoMU98dXPI7Tyl8YpIPYkSPgurs5E",
+        authDomain: "deathrun2gokings.firebaseapp.com",
+        projectId: "deathrun2gokings",
+        storageBucket: "deathrun2gokings.firebasestorage.app",
+        messagingSenderId: "463607684534",
+        appId: "1:463607684534:web:f18ac9a8b2da4e244d7517",
+        measurementId: "G-BFGW47T06H"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+
+    let currentUser = null;
+    let credits = 0;
+    let farmingInterval = null;
+
+    function loadUserData(userId) {
+        const saved = localStorage.getItem(`junkrun_${userId}`);
+        credits = saved ? parseInt(saved) : 20;
+        updateUI();
+    }
+
+    function saveUserData(userId) { localStorage.setItem(`junkrun_${userId}`, credits); }
+
+    function updateUI() {
+        document.getElementById('creditsDisplay').innerText = `💰 CREDITS: ${credits} (+2/min)`;
+        if (currentUser) {
+            document.getElementById('signInSection').classList.add('hidden');
+            document.getElementById('storeSection').classList.remove('hidden');
+            document.getElementById('logoutDiv').style.display = 'block';
+        } else {
+            document.getElementById('signInSection').classList.remove('hidden');
+            document.getElementById('storeSection').classList.add('hidden');
+            document.getElementById('logoutDiv').style.display = 'none';
+            if (farmingInterval) clearInterval(farmingInterval);
+        }
+    }
+
+    function startFarming() {
+        if (farmingInterval) clearInterval(farmingInterval);
+        farmingInterval = setInterval(() => {
+            if (currentUser) { credits += 2; saveUserData(currentUser.uid); updateUI(); }
+        }, 60000);
+    }
+
+    document.getElementById('googleSignInBtn').onclick = async () => {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        try {
+            const result = await auth.signInWithPopup(provider);
+            currentUser = result.user;
+            loadUserData(currentUser.uid);
+            startFarming();
+        } catch (e) { alert('Sign in failed: ' + e.message); }
+    };
+
+    document.getElementById('logoutBtn').onclick = async () => { await auth.signOut(); currentUser = null; updateUI(); };
+
+    document.querySelectorAll('.buy').forEach(btn => {
+        btn.onclick = () => {
+            if (!currentUser) return alert('Sign in first');
+            const price = parseInt(btn.dataset.price);
+            if (credits >= price) {
+                credits -= price;
+                saveUserData(currentUser.uid);
+                updateUI();
+                window.open(btn.dataset.url, '_blank');
+            } else alert(`Need ${price} credits`);
+        };
+    });
+
+    auth.onAuthStateChanged(user => { if (user) { currentUser = user; loadUserData(user.uid); startFarming(); } });
+</script>
+</body>
+</html>
